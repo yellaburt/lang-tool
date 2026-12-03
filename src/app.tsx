@@ -255,10 +255,12 @@ export type AppAction =
   // (text hidden, audio plays) → REVEALED (text back, English behind a tap) →
   // next chunk. Tapped during LISTEN it skips the rest of the audio.
   | { readonly kind: 'reveal-continue' }
-  // "Read from here" in a word-lookup / grammar panel that sits in another
-  // chunk: move the reader to `index` (that chunk — the tapped segment). In
-  // Reading mode with readAloudOnAdvance on, land in SPEAKING so the one tap
-  // both moves and reads (see 'reading-continue').
+  // "Read from here" in a word-lookup / grammar panel, or "Continue from
+  // highlight" on Hide-while-listening's bar, when it sits in another chunk:
+  // move the reader to `index` (that chunk — the tapped segment). In Reading
+  // mode with readAloudOnAdvance on, land in SPEAKING so the one tap both
+  // moves and reads (see 'reading-continue'); in Hide while listening, land in
+  // LISTEN (hidden, audio playing) for the same reason.
   | { readonly kind: 'read-from-here'; readonly index: number }
   | { readonly kind: 'open-passage'; readonly passageId: PassageId; readonly now: number }
   | { readonly kind: 'delete-passage'; readonly passageId: PassageId }
@@ -452,12 +454,18 @@ function moveToChunk(state: AppState, index: number): AppState {
 // kept sending Pete back to it; relocating from a panel is the explicit
 // "Read from here" button ('read-from-here'). A panel also masks a highlight:
 // the reader is looking things up, not repositioning.
+//
+// Hide while listening never relocates this way either: there Continue and
+// Resume always pick up where things were, and a highlight in an earlier chunk
+// gets its own "Continue from highlight" button on the bar (Dec 2026 — a
+// Continue that jumped was the complaint).
 function panelRestart(state: AppState): number | null {
   const passageId = state.ui.currentPassageId;
   if (passageId === null) return null;
   const passage = state.learner.passages[passageId];
   if (!passage) return null;
   if (state.ui.wordLookup !== null || state.ui.grammarPanel !== null) return null;
+  if (state.learner.settings.readingMode === 'reveal') return null;
   return panelRestartIndex(passage, passage.lastReadChunkIndex, state.ui.selectionChunkId);
 }
 
@@ -1002,6 +1010,10 @@ function reducer(state: AppState, action: AppAction): AppState {
       if (!passage || action.index < 0 || action.index >= passage.chunks.length) return state;
       const moved = moveToChunk(state, action.index);
       const { readingMode, readAloudOnAdvance } = state.learner.settings;
+      // Hide while listening: the reader has already seen this earlier segment,
+      // so land in LISTEN (hidden, audio playing) rather than back at the silent
+      // READ step — one tap both moves and plays.
+      if (readingMode === 'reveal') return { ...moved, ui: { ...moved.ui, readingSpeaking: true } };
       if (readingMode !== 'reading' || !readAloudOnAdvance) return moved;
       return { ...moved, ui: { ...moved.ui, readingSpeaking: true } };
     }
@@ -1046,10 +1058,10 @@ function reducer(state: AppState, action: AppAction): AppState {
       // Phases are derived from the existing per-chunk flags:
       //   READ     = !readingSpeaking && !spanishTtsDone
       //   LISTEN   =  readingSpeaking && !spanishTtsDone  (text hidden)
-      //   REVEALED =  spanishTtsDone                      (English behind a tap)
-      // Continue with text highlighted in another chunk: restart there.
-      const restart = panelRestart(state);
-      if (restart !== null) return moveToChunk(state, restart);
+      //   REVEALED =  spanishTtsDone                      (text back, English shown)
+      // Continue always carries on here — a highlight in another chunk is the
+      // bar's separate "Continue from highlight" ('read-from-here'), never a
+      // redirected Continue (see panelRestart).
       const { readingSpeaking, spanishTtsDone } = state.ui;
       if (spanishTtsDone) return advanceToNextChunk(state);
       if (readingSpeaking) {

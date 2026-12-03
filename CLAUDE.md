@@ -93,11 +93,20 @@ their own remembered mode:
 - **Hide while listening** (`'reveal'`; was labelled "Read, listen, reveal"
   until Oct 2026 — Pete couldn't find it): the Spanish shows silently → Continue
   **hides** it and plays the chunk audio (Replay available while hidden;
-  Continue skips to the reveal) → when the audio ends the Spanish reappears and
-  the English stays behind a Show English tap → Continue advances. Never
-  auto-advances. Phases reuse the existing flags (`readingSpeaking`,
+  Continue skips to the reveal) → when the audio ends the Spanish reappears
+  **with its English** (read aloud too if English aloud is on) → Continue
+  advances. Never auto-advances. There is **no Show English button and no E
+  key** in this mode — Dec 2026, Pete: "English is always shown after the
+  Spanish". Phases reuse the existing flags (`readingSpeaking`,
   `spanishTtsDone`); `speechNonce` in UI state makes Replay restart the
   utterance mid-audio. ↻ / R in this mode replays hidden, not back to silent.
+  **Continue always picks up where things were** — a highlight never redirects
+  it (`panelRestart` returns null in this mode). Text highlighted in an
+  **earlier chunk** adds a second bar button, **Continue from highlight**
+  (`highlightRestart` in ReadingView → `read-from-here`), which moves to that
+  segment and lands in LISTEN (hidden, playing) so one tap both moves and
+  plays; a highlight in the current chunk adds nothing. The lookup panel's
+  Read from here lands in LISTEN here too.
 
 Phases that layer on top (each user-toggleable):
 - **English aloud**: English gloss is also read aloud.
@@ -188,7 +197,8 @@ Home (jump to start).
   the scrubber for rough positioning, then a word tap + Read from here for fine.
   **Highlighting text** (the native copy selection) in another chunk still
   relocates Resume / Continue to that chunk (`panelRestart` in `app.tsx`, applied in
-  `toggle-pause`, `reading-continue`, `reveal-continue`): a `selectionchange`
+  `toggle-pause` and `reading-continue`; **not** in Hide while listening, which
+  gets a separate Continue from highlight button — see that mode): a `selectionchange`
   listener in ReadingView maps the selection to the nearest `data-chunk-id`
   and stores it as `ui.selectionChunkId`. It's remembered rather than read at
   click time because tapping a control collapses the selection before the

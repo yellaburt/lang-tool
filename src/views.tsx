@@ -1872,13 +1872,13 @@ export function ReadingView({ state, dispatch }: ViewProps) {
   // audio only ever plays during the SPEAKING phase (readingSpeaking), and only
   // when readAloudOnAdvance is on.
   const textMode = readingMode === 'reading';
-  // 'reveal' mode (read, listen, reveal). Reuses the per-chunk flags: READ is
+  // 'reveal' mode (Hide while listening). Reuses the per-chunk flags: READ is
   // !readingSpeaking && !spanishTtsDone (text visible, silent); LISTEN is
   // readingSpeaking && !spanishTtsDone (text hidden, audio plays); REVEALED is
-  // spanishTtsDone (text back, English behind a Show English tap).
+  // spanishTtsDone (text back, English shown with it — this mode has no Show
+  // English button or E key; the English always follows the Spanish).
   const revealMode = readingMode === 'reveal';
   const revealListening = revealMode && readingSpeaking && !spanishTtsDone;
-  const revealRevealed = revealMode && spanishTtsDone;
   const readAloudOnAdvance = state.learner.settings.readAloudOnAdvance;
   const speechPaceMultiplier = state.learner.settings.speechPaceMultiplier;
   const readPaceMultiplier = state.learner.settings.readPaceMultiplier;
@@ -1982,10 +1982,14 @@ export function ReadingView({ state, dispatch }: ViewProps) {
   // and advance — so the eye moves straight down into the next chunk's
   // Spanish cell instead of flashing back to English first.
   let activeSide: 'tl' | 'en';
-  if (textMode || revealMode) {
+  if (textMode) {
     // Reading mode: no audio gates the highlight — it sits on Spanish while the
     // reader works, moving to English only once they've revealed the gloss.
     activeSide = englishRevealed ? 'en' : 'tl';
+  } else if (revealMode) {
+    // Hide while listening: English appears with the reveal, so the highlight
+    // moves there as soon as the audio ends.
+    activeSide = spanishTtsDone ? 'en' : 'tl';
   } else if (lightMode) {
     // Light mode: the highlight stays on Spanish while the reader decides,
     // moving to English only once they've revealed it.
@@ -2001,12 +2005,13 @@ export function ReadingView({ state, dispatch }: ViewProps) {
   }
 
   // Whether the CURRENT chunk's English gloss is visible. Past chunks always
-  // show it (handled in SentenceItem). The three audio-driven modes reveal it
-  // once Spanish TTS has played (light additionally gates on a Show English
-  // tap); reading mode is silent, so it keys purely on the Show English toggle.
+  // show it (handled in SentenceItem). The audio-driven modes (scaffolded,
+  // listening, hide-while-listening) reveal it once Spanish TTS has played;
+  // light additionally gates on a Show English tap; reading mode is silent, so
+  // it keys purely on the Show English toggle.
   const showCurrentGloss = textMode
     ? englishRevealed
-    : lightMode || revealMode
+    : lightMode
       ? spanishTtsDone && englishRevealed
       : spanishTtsDone;
 
@@ -2276,8 +2281,9 @@ export function ReadingView({ state, dispatch }: ViewProps) {
     if (!spanishTtsDone) return;
     if (englishTtsDone) return;
     if (!englishTtsEnabled) return;
-    // Light and reveal modes gate English behind a deliberate "Show English" tap.
-    if ((lightMode || revealMode) && !englishRevealed) return;
+    // Light mode gates English behind a deliberate "Show English" tap. (Hide
+    // while listening doesn't: its English shows, and plays, with the reveal.)
+    if (lightMode && !englishRevealed) return;
 
     if (settingsOpen) {
       if (englishSpeechRef.current && !englishSpeechRef.current.isEnded()) {
@@ -2558,9 +2564,9 @@ export function ReadingView({ state, dispatch }: ViewProps) {
         } else {
           dispatch({ kind: 'toggle-pause' });
         }
-      } else if ((e.key === 'e' || e.key === 'E') && (textMode || revealRevealed)) {
-        // Reading mode (and reveal mode once the text is back): E toggles the
-        // gloss on/off.
+      } else if ((e.key === 'e' || e.key === 'E') && textMode) {
+        // Reading mode: E toggles the gloss on/off. (Not Hide while listening —
+        // its English always shows with the reveal.)
         e.preventDefault();
         dispatch({ kind: 'toggle-reading-english' });
       } else if (
@@ -2587,10 +2593,11 @@ export function ReadingView({ state, dispatch }: ViewProps) {
     }
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [dispatch, lightMode, textMode, revealMode, revealRevealed, lightAwaitingInput, englishRevealed]);
+  }, [dispatch, lightMode, textMode, revealMode, lightAwaitingInput, englishRevealed]);
 
-  // Highlighting text (the native copy selection) in a chunk counts the same as
-  // looking a word up there: Resume / Continue restarts at that chunk. The
+  // Highlighting text (the native copy selection) in a chunk: in most modes
+  // Resume / Continue restarts at that chunk; in Hide while listening it adds a
+  // "Continue from highlight" button to the bar instead (highlightRestart). The
   // chunk is remembered in UI state rather than read at click time, because
   // tapping a control collapses the selection before the click arrives.
   // Collapsing never clears it — navigation does (freshPhaseFlags).
@@ -2646,6 +2653,16 @@ export function ReadingView({ state, dispatch }: ViewProps) {
     : null;
   const panelReadFromHere: AppAction | null =
     panelRestartTarget !== null ? { kind: 'read-from-here', index: panelRestartTarget } : null;
+
+  // Hide while listening: text highlighted in an earlier chunk puts a second
+  // button on the bar, "Continue from highlight", that moves there (that
+  // segment, not its sentence's start) and plays it hidden. Plain Continue
+  // always carries on where things were. Null when the highlight is in the
+  // current chunk (then Continue is the only option) or there is none.
+  const highlightRestart =
+    passage && revealMode
+      ? panelRestartIndex(passage, currentChunkIndex, state.ui.selectionChunkId)
+      : null;
 
   if (!passage) {
     return <ErrorView dispatch={dispatch} message="No passage loaded." />;
@@ -2902,11 +2919,12 @@ export function ReadingView({ state, dispatch }: ViewProps) {
           </div>
         )}
 
-      {/* Reveal mode (read, listen, reveal): a persistent bar whose buttons
-          follow the phase. READ: Continue (hides the text, plays the audio).
-          LISTEN: Replay + Continue (skip to the reveal). REVEALED: Show/Hide
-          English + Continue (next chunk). The English never appears without a
-          tap. */}
+      {/* Hide while listening: a persistent bar whose buttons follow the phase.
+          READ: Continue (hides the text, plays the audio). LISTEN: Replay +
+          Continue (skip to the reveal). REVEALED: Continue (next chunk) — the
+          English is already showing; this mode has no Show English button.
+          With text highlighted in an earlier chunk, a "Continue from highlight"
+          button joins Continue in every phase; Continue itself never moves. */}
       {revealMode &&
         !isDone &&
         currentChunk !== undefined &&
@@ -2927,16 +2945,17 @@ export function ReadingView({ state, dispatch }: ViewProps) {
                   ↻ Replay
                 </button>
               )}
-              {revealRevealed && (
+              {highlightRestart !== null && (
                 <button
                   type="button"
                   className="light-btn light-btn-secondary"
                   onClick={(e) => {
                     e.currentTarget.blur();
-                    dispatch({ kind: 'toggle-reading-english' });
+                    dispatch({ kind: 'read-from-here', index: highlightRestart });
                   }}
+                  title="Go back to the highlighted segment and play it"
                 >
-                  {englishRevealed ? 'Hide English' : 'Show English'}
+                  Continue from highlight
                 </button>
               )}
               <button
