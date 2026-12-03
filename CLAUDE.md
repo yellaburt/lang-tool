@@ -195,10 +195,14 @@ Home (jump to start).
   read-aloud-on-advance on**, it lands directly in the SPEAKING phase
   (`readingSpeaking: true`), so one tap both moves and reads. Pete's workflow:
   the scrubber for rough positioning, then a word tap + Read from here for fine.
-  **Highlighting text** (the native copy selection) in another chunk still
-  relocates Resume / Continue to that chunk (`panelRestart` in `app.tsx`, applied in
-  `toggle-pause` and `reading-continue`; **not** in Hide while listening, which
-  gets a separate Continue from highlight button — see that mode): a `selectionchange`
+  **Highlighting text** (the native copy selection) in an earlier chunk: in
+  **Reading** and **Hide while listening** it adds a **Continue from highlight**
+  button to the bar (`highlightRestart` in ReadingView → `read-from-here`;
+  Reading mode with read-aloud on lands in SPEAKING, as Read from here does)
+  while Continue itself always carries on — Dec 2026, Pete asked for the same
+  two-button behaviour in both. In the audio-driven modes, Resume still
+  relocates to the highlighted chunk (`panelRestart` in `app.tsx`, applied in
+  `toggle-pause`; it returns null in Reading and reveal): a `selectionchange`
   listener in ReadingView maps the selection to the nearest `data-chunk-id`
   and stores it as `ui.selectionChunkId`. It's remembered rather than read at
   click time because tapping a control collapses the selection before the

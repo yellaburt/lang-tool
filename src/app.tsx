@@ -455,17 +455,19 @@ function moveToChunk(state: AppState, index: number): AppState {
 // "Read from here" button ('read-from-here'). A panel also masks a highlight:
 // the reader is looking things up, not repositioning.
 //
-// Hide while listening never relocates this way either: there Continue and
-// Resume always pick up where things were, and a highlight in an earlier chunk
-// gets its own "Continue from highlight" button on the bar (Dec 2026 — a
-// Continue that jumped was the complaint).
+// The two manual modes with a bar — Reading and Hide while listening — never
+// relocate this way either: there Continue and Resume always pick up where
+// things were, and a highlight in an earlier chunk gets its own "Continue from
+// highlight" button on the bar (Dec 2026 — a Continue that jumped was the
+// complaint). So this only still applies to Resume in the audio-driven modes.
 function panelRestart(state: AppState): number | null {
   const passageId = state.ui.currentPassageId;
   if (passageId === null) return null;
   const passage = state.learner.passages[passageId];
   if (!passage) return null;
   if (state.ui.wordLookup !== null || state.ui.grammarPanel !== null) return null;
-  if (state.learner.settings.readingMode === 'reveal') return null;
+  const mode = state.learner.settings.readingMode;
+  if (mode === 'reveal' || mode === 'reading') return null;
   return panelRestartIndex(passage, passage.lastReadChunkIndex, state.ui.selectionChunkId);
 }
 
@@ -1019,16 +1021,9 @@ function reducer(state: AppState, action: AppAction): AppState {
     }
 
     case 'reading-continue': {
-      // Continue with text highlighted in another chunk: restart there, and
-      // with readAloudOnAdvance on go straight into SPEAKING so the one press
-      // both moves the reader and reads the sentence — landing silent and
-      // needing a second Continue was the complaint.
-      const restart = panelRestart(state);
-      if (restart !== null) {
-        const moved = moveToChunk(state, restart);
-        if (!state.learner.settings.readAloudOnAdvance) return moved;
-        return { ...moved, ui: { ...moved.ui, readingSpeaking: true } };
-      }
+      // Continue always carries on here — a highlight in another chunk is the
+      // bar's separate "Continue from highlight" ('read-from-here'), never a
+      // redirected Continue (see panelRestart).
       // During SPEAKING, Continue skips the rest of the audio and advances now.
       if (state.ui.readingSpeaking) return advanceToNextChunk(state);
       // From READING: hide the English immediately, then branch on the setting.

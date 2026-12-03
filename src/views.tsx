@@ -2595,9 +2595,9 @@ export function ReadingView({ state, dispatch }: ViewProps) {
     return () => window.removeEventListener('keydown', handler);
   }, [dispatch, lightMode, textMode, revealMode, lightAwaitingInput, englishRevealed]);
 
-  // Highlighting text (the native copy selection) in a chunk: in most modes
-  // Resume / Continue restarts at that chunk; in Hide while listening it adds a
-  // "Continue from highlight" button to the bar instead (highlightRestart). The
+  // Highlighting text (the native copy selection) in a chunk: in Reading and
+  // Hide while listening it adds a "Continue from highlight" button to the bar
+  // (highlightRestart); in the audio-driven modes Resume restarts there. The
   // chunk is remembered in UI state rather than read at click time, because
   // tapping a control collapses the selection before the click arrives.
   // Collapsing never clears it — navigation does (freshPhaseFlags).
@@ -2654,13 +2654,14 @@ export function ReadingView({ state, dispatch }: ViewProps) {
   const panelReadFromHere: AppAction | null =
     panelRestartTarget !== null ? { kind: 'read-from-here', index: panelRestartTarget } : null;
 
-  // Hide while listening: text highlighted in an earlier chunk puts a second
-  // button on the bar, "Continue from highlight", that moves there (that
-  // segment, not its sentence's start) and plays it hidden. Plain Continue
-  // always carries on where things were. Null when the highlight is in the
-  // current chunk (then Continue is the only option) or there is none.
+  // Reading and Hide while listening: text highlighted in an earlier chunk puts
+  // a second button on the bar, "Continue from highlight", that moves there
+  // (that segment, not its sentence's start) and — in reveal mode, or Reading
+  // mode with read-aloud on — plays it. Plain Continue always carries on where
+  // things were. Null when the highlight is in the current chunk (then
+  // Continue is the only option) or there is none.
   const highlightRestart =
-    passage && revealMode
+    passage && (revealMode || textMode)
       ? panelRestartIndex(passage, currentChunkIndex, state.ui.selectionChunkId)
       : null;
 
@@ -2887,7 +2888,9 @@ export function ReadingView({ state, dispatch }: ViewProps) {
           Continue). Unlike light mode it's shown the whole time — there's no
           audio phase to wait for, and during SPEAKING Continue must stay
           tappable so the reader can skip the audio. Larger tap targets
-          (.reading-action-bar) for tablet use mid-exercise. */}
+          (.reading-action-bar) for tablet use mid-exercise. With text
+          highlighted in an earlier chunk, "Continue from highlight" joins
+          them; Continue itself never moves. */}
       {textMode &&
         !isDone &&
         state.ui.wordLookup === null &&
@@ -2905,6 +2908,19 @@ export function ReadingView({ state, dispatch }: ViewProps) {
               >
                 {englishRevealed ? 'Hide English' : 'Show English'}
               </button>
+              {highlightRestart !== null && (
+                <button
+                  type="button"
+                  className="light-btn light-btn-secondary"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    dispatch({ kind: 'read-from-here', index: highlightRestart });
+                  }}
+                  title="Go back to the highlighted segment"
+                >
+                  Continue from highlight
+                </button>
+              )}
               <button
                 type="button"
                 className="light-btn light-btn-primary"
