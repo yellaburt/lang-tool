@@ -174,16 +174,17 @@ describe('panelRestartIndex', () => {
   ];
   const p = passage('x', cs);
 
-  it('restarts at the first chunk of the tapped sentence', () => {
-    expect(panelRestartIndex(p, 3, cs[2]!.id)).toBe(1);
+  it('restarts at the tapped chunk itself, not the start of its sentence', () => {
+    // Chunk 2 is the second segment of sentence 1: land on it, not on chunk 1.
+    expect(panelRestartIndex(p, 3, cs[2]!.id)).toBe(2);
     expect(panelRestartIndex(p, 3, cs[1]!.id)).toBe(1);
     expect(panelRestartIndex(p, 3, cs[0]!.id)).toBe(0);
   });
 
-  it('carries on when the tapped chunk is an earlier segment of the current sentence', () => {
+  it('backs up one segment within the current sentence', () => {
     // Reader on chunk 2 (second half of sentence 1), lookup on chunk 1 above it:
-    // Continue must not rewind to the sentence start.
-    expect(panelRestartIndex(p, 2, cs[1]!.id)).toBeNull();
+    // "Read from here" goes to chunk 1 — a single segment, not a sentence.
+    expect(panelRestartIndex(p, 2, cs[1]!.id)).toBe(1);
   });
 
   it('leaves the usual behaviour alone for the current chunk or no panel', () => {

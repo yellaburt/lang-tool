@@ -176,15 +176,18 @@ Home (jump to start).
   chunk the panel is on. (Oct 2026: the panel used to relocate Continue to the
   tapped sentence's start; Pete looks words up in the sentence he just
   finished — now kept on screen — and kept getting sent back to it.) When the
-  panel sits in a **different sentence**, its header shows **▶ Read from
-  here**: the explicit relocation. It dispatches `read-from-here` with the
-  first chunk of that sentence (`panelRestartIndex`, `core.ts`; null for the
-  current sentence, so the button is hidden there). In **Reading mode with
+  panel sits in a **different chunk**, its header shows **▶ Read from
+  here**: the explicit relocation. It dispatches `read-from-here` with that
+  **chunk** — the tapped sub-sentence segment, not the start of its sentence
+  (`panelRestartIndex`, `core.ts`; null for the current chunk, so the button
+  is hidden there). Dec 2026: it used to target the sentence's first chunk,
+  which backed Pete up several segments too far in long sentences; "it should
+  only back up to the subsegment the word is in". In **Reading mode with
   read-aloud-on-advance on**, it lands directly in the SPEAKING phase
   (`readingSpeaking: true`), so one tap both moves and reads. Pete's workflow:
   the scrubber for rough positioning, then a word tap + Read from here for fine.
-  **Highlighting text** (the native copy selection) in another sentence still
-  relocates Resume / Continue (`panelRestart` in `app.tsx`, applied in
+  **Highlighting text** (the native copy selection) in another chunk still
+  relocates Resume / Continue to that chunk (`panelRestart` in `app.tsx`, applied in
   `toggle-pause`, `reading-continue`, `reveal-continue`): a `selectionchange`
   listener in ReadingView maps the selection to the nearest `data-chunk-id`
   and stores it as `ui.selectionChunkId`. It's remembered rather than read at

@@ -117,8 +117,8 @@ export interface UiState {
   // on mobile.
   readonly grammarPanel: GrammarPanelUiState | null;
   // The chunk the reader last highlighted text in (native copy selection),
-  // or null. Treated like an open lookup for Resume / Continue: if it's on
-  // another sentence, reading restarts there. Set by the selectionchange
+  // or null. Resume / Continue restart at that chunk (the highlighted segment,
+  // not its sentence's start) if it isn't the current one. Set by the selectionchange
   // listener in ReadingView; cleared by navigation (freshPhaseFlags), never
   // by the selection collapsing — tapping a control collapses it first.
   readonly selectionChunkId: ChunkId | null;
@@ -256,7 +256,7 @@ export type AppAction =
   // next chunk. Tapped during LISTEN it skips the rest of the audio.
   | { readonly kind: 'reveal-continue' }
   // "Read from here" in a word-lookup / grammar panel that sits in another
-  // sentence: move the reader to `index` (that sentence's first chunk). In
+  // chunk: move the reader to `index` (that chunk — the tapped segment). In
   // Reading mode with readAloudOnAdvance on, land in SPEAKING so the one tap
   // both moves and reads (see 'reading-continue').
   | { readonly kind: 'read-from-here'; readonly index: number }
@@ -445,9 +445,9 @@ function moveToChunk(state: AppState, index: number): AppState {
   };
 }
 
-// If text was highlighted in a chunk of another sentence, Continue / Resume
-// restarts at that sentence instead of carrying on where the reader was (see
-// panelRestartIndex). Null = carry on. An open word-lookup / grammar panel
+// If text was highlighted in a chunk other than the current one, Continue /
+// Resume restarts at that chunk — the highlighted segment, not its sentence's
+// start (see panelRestartIndex). Null = carry on. An open word-lookup / grammar panel
 // never relocates on its own — looking a word up in the sentence just finished
 // kept sending Pete back to it; relocating from a panel is the explicit
 // "Read from here" button ('read-from-here'). A panel also masks a highlight:
@@ -890,7 +890,7 @@ function reducer(state: AppState, action: AppAction): AppState {
       //
       // Resuming (was paused → now playing) also dismisses any open word
       // lookup panel — Pete's "get out of my way and read" expectation. If that
-      // panel is on another sentence, resume from the start of that sentence.
+      // text was highlighted in another chunk, resume from that chunk.
       const willBePaused = !state.ui.isPaused;
       if (!willBePaused) {
         const restart = panelRestart(state);
@@ -993,7 +993,7 @@ function reducer(state: AppState, action: AppAction): AppState {
       };
 
     case 'read-from-here': {
-      // From a panel in another sentence (see panelRestartIndex in the view).
+      // From a panel in another chunk (see panelRestartIndex in the view).
       // Reading mode with readAloudOnAdvance on lands in SPEAKING so the one tap
       // both moves the reader and reads the sentence — landing silent and
       // needing a second press was the complaint; see 'reading-continue'.
@@ -1007,7 +1007,7 @@ function reducer(state: AppState, action: AppAction): AppState {
     }
 
     case 'reading-continue': {
-      // Continue with text highlighted in another sentence: restart there, and
+      // Continue with text highlighted in another chunk: restart there, and
       // with readAloudOnAdvance on go straight into SPEAKING so the one press
       // both moves the reader and reads the sentence — landing silent and
       // needing a second Continue was the complaint.
@@ -1047,7 +1047,7 @@ function reducer(state: AppState, action: AppAction): AppState {
       //   READ     = !readingSpeaking && !spanishTtsDone
       //   LISTEN   =  readingSpeaking && !spanishTtsDone  (text hidden)
       //   REVEALED =  spanishTtsDone                      (English behind a tap)
-      // Continue with text highlighted in another sentence: restart there.
+      // Continue with text highlighted in another chunk: restart there.
       const restart = panelRestart(state);
       if (restart !== null) return moveToChunk(state, restart);
       const { readingSpeaking, spanishTtsDone } = state.ui;

@@ -2590,7 +2590,7 @@ export function ReadingView({ state, dispatch }: ViewProps) {
   }, [dispatch, lightMode, textMode, revealMode, revealRevealed, lightAwaitingInput, englishRevealed]);
 
   // Highlighting text (the native copy selection) in a chunk counts the same as
-  // looking a word up there: Resume / Continue restarts at that sentence. The
+  // looking a word up there: Resume / Continue restarts at that chunk. The
   // chunk is remembered in UI state rather than read at click time, because
   // tapping a control collapses the selection before the click arrives.
   // Collapsing never clears it — navigation does (freshPhaseFlags).
@@ -2636,9 +2636,10 @@ export function ReadingView({ state, dispatch }: ViewProps) {
       ? { kind: 'reveal-continue' }
       : null;
 
-  // "Read from here" in a panel that sits in a sentence other than the one
-  // being read: the only way a lookup moves the reader. Null when the panel is
-  // in the current sentence (or nothing is open) — then it's just a lookup.
+  // "Read from here" in a panel that sits in a chunk other than the one being
+  // read: the only way a lookup moves the reader, and it lands on that chunk
+  // (the tapped segment, not the sentence start). Null when the panel is on
+  // the current chunk (or nothing is open) — then it's just a lookup.
   const panelChunkId = state.ui.wordLookup?.chunkId ?? state.ui.grammarPanel?.chunkId ?? null;
   const panelRestartTarget = passage
     ? panelRestartIndex(passage, currentChunkIndex, panelChunkId)
@@ -3071,8 +3072,8 @@ interface SentenceItemProps {
   // lookup/grammar panels, so the reader can advance straight from an open
   // definition. Null in the modes that don't park.
   readonly panelContinue: AppAction | null;
-  // "Read from here" for a panel sitting in another sentence; null when the
-  // panel is in the current sentence. Rendered in the panel header.
+  // "Read from here" for a panel sitting in another chunk; null when the
+  // panel is on the current chunk. Rendered in the panel header.
   readonly panelReadFromHere: AppAction | null;
   // State of a manual "retry translation", to show progress/failure on the
   // chunk being retried.
@@ -3927,7 +3928,7 @@ function WordLookupPanel({
       >
       <div className="lookup-header">
         <span className="lookup-word">{lookup.word}</span>
-        {/* Panel in another sentence: the explicit way to start reading there.
+        {/* Panel in another chunk: the explicit way to start reading there.
             Looking a word up never moves the reader by itself. */}
         {readFromHere !== null && lookup.kind === 'ready' && (
           <button
@@ -3937,7 +3938,7 @@ function WordLookupPanel({
               e.currentTarget.blur();
               dispatch(readFromHere);
             }}
-            title="Start reading from this sentence (closes this definition)"
+            title="Start reading from this segment (closes this definition)"
           >
             ▶ Read from here
           </button>
@@ -4064,7 +4065,7 @@ function GrammarPanel({
                 e.currentTarget.blur();
                 dispatch(readFromHere);
               }}
-              title="Start reading from this sentence (closes this panel)"
+              title="Start reading from this segment (closes this panel)"
             >
               ▶ Read from here
             </button>
